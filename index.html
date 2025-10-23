@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuickGo Portal</title>
+<style>
+  /* ---------- General Styles ---------- */
+  body {
+    margin: 0;
+    font-family: 'Arial', sans-serif;
+    background: #0b0b0b;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  h1 {
+    font-size: 2.5em;
+    color: #00fff0;
+    text-shadow: 0 0 10px #00fff0, 0 0 20px #00fff0;
+    margin: 40px 0 20px;
+    animation: fadeIn 2s ease-in-out;
+  }
+
+  @keyframes fadeIn {
+    from {opacity:0;}
+    to {opacity:1;}
+  }
+
+  /* ---------- Search Bar ---------- */
+  .search-container {
+    display: flex;
+    margin-bottom: 40px;
+    position: relative;
+  }
+
+  #searchBox {
+    width: 300px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 2px solid #00fff0;
+    background: #111;
+    color: #fff;
+    font-size: 16px;
+    outline: none;
+  }
+
+  #searchBox::placeholder {
+    color: #00fff0;
+  }
+
+  #searchBtn {
+    padding: 12px 16px;
+    margin-left: 10px;
+    border: none;
+    border-radius: 8px;
+    background: #00fff0;
+    color: #000;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  #searchBtn:hover {
+    background: #00cfcf;
+  }
+
+  /* ---------- Suggestions Dropdown ---------- */
+  .suggestions-list {
+    position: absolute;
+    top: 50px;
+    width: 100%;
+    background: #111;
+    border: 1px solid #00fff0;
+    border-radius: 8px;
+    max-height: 200px;
+    overflow-y: auto;
+    display: none;
+    z-index: 10;
+  }
+
+  .suggestions-list div {
+    padding: 10px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+
+  .suggestions-list div:hover {
+    background: #00fff0;
+    color: #000;
+  }
+
+  /* ---------- Category Buttons ---------- */
+  .categories {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 40px;
+    gap: 15px;
+  }
+
+  .category-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: #111;
+    border: 2px solid #00fff0;
+    border-radius: 10px;
+    color: #00fff0;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+    text-decoration: none;
+  }
+
+  .category-btn img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .category-btn:hover {
+    background: #00fff0;
+    color: #000;
+  }
+
+  /* ---------- Admin Panel ---------- */
+  #adminPanel {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #111;
+    padding: 20px;
+    border-radius: 12px;
+    border: 2px solid #00fff0;
+    display: none;
+    z-index: 20;
+  }
+
+  #adminPanel input {
+    width: 200px;
+    padding: 8px;
+    margin: 5px 0;
+    border-radius: 6px;
+    border: 1px solid #00fff0;
+    background: #111;
+    color: #fff;
+    outline: none;
+  }
+
+  #adminPanel button {
+    padding: 8px 12px;
+    margin-top: 10px;
+    background: #00fff0;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  #adminPanel button:hover {
+    background: #00cfcf;
+  }
+
+  #adminToggle {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #00fff0;
+    border: none;
+    padding: 10px 14px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-weight: bold;
+  }
+
+</style>
+</head>
+<body>
+
+<h1>QuickGo Portal</h1>
+
+<div class="search-container">
+  <input type="text" id="searchBox" placeholder="Search or type a site name...">
+  <button id="searchBtn">Go</button>
+  <div class="suggestions-list" id="suggestions"></div>
+</div>
+
+<div class="categories" id="categoriesContainer">
+  <!-- Buttons will be dynamically created here -->
+</div>
+
+<!-- Admin Panel -->
+<div id="adminPanel">
+  <h3 style="color:#00fff0;">Admin Panel 🔒</h3>
+  <input type="password" id="adminPass" placeholder="Enter Password"><br>
+  <input type="text" id="newKeyword" placeholder="Keyword"><br>
+  <input type="text" id="newURL" placeholder="Website URL"><br>
+  <button onclick="addLink()">Add / Update Link</button>
+  <button onclick="closeAdmin()">Close</button>
+  <div id="adminMsg" style="margin-top:10px;color:#00fff0;"></div>
+</div>
+
+<button id="adminToggle">⚙️</button>
+
+<script>
+  // ---------- Initial Keyword → URL mapping ----------
+  let siteLinks = JSON.parse(localStorage.getItem('siteLinks')) || {
+    youtube: "https://www.youtube.com",
+    facebook: "https://www.facebook.com",
+    google: "https://www.google.com",
+    amazon: "https://www.amazon.com",
+    twitter: "https://www.twitter.com",
+    instagram: "https://www.instagram.com",
+    linkedin: "https://www.linkedin.com",
+    reddit: "https://www.reddit.com"
+  };
+
+  const categories = {
+    "Social Media": ["youtube", "facebook", "twitter", "instagram", "linkedin", "reddit"],
+    "Shopping": ["amazon"],
+    "Search Engines": ["google"]
+  };
+
+  const categoryIcons = {
+    youtube: "https://cdn-icons-png.flaticon.com/512/1384/1384060.png",
+    facebook: "https://cdn-icons-png.flaticon.com/512/124/124010.png",
+    google: "https://cdn-icons-png.flaticon.com/512/270/270798.png",
+    amazon: "https://cdn-icons-png.flaticon.com/512/732/732217.png",
+    twitter: "https://cdn-icons-png.flaticon.com/512/733/733579.png",
+    instagram: "https://cdn-icons-png.flaticon.com/512/2111/2111463.png",
+    linkedin: "https://cdn-icons-png.flaticon.com/512/174/174857.png",
+    reddit: "https://cdn-icons-png.flaticon.com/512/2111/2111589.png"
+  };
+
+  // ---------- Generate Category Buttons ----------
+  function generateButtons() {
+    const container = document.getElementById('categoriesContainer');
+    container.innerHTML = '';
+    for (let cat in categories) {
+      categories[cat].forEach(keyword => {
+        if(siteLinks[keyword]){
+          let btn = document.createElement('a');
+          btn.className = 'category-btn';
+          btn.href = siteLinks[keyword];
+          btn.target = '_blank';
+          btn.innerHTML = `<img src="${categoryIcons[keyword]}" alt="${keyword}">${keyword}`;
+          container.appendChild(btn);
+        }
+      });
+    }
+  }
+
+  generateButtons();
+
+  // ---------- Search Function ----------
+  const searchBox = document.getElementById('searchBox');
+  const suggestionsList = document.getElementById('suggestions');
+
+  searchBox.addEventListener('input', () => {
+    let val = searchBox.value.toLowerCase();
+    suggestionsList.innerHTML = '';
+    if(val){
+      suggestionsList.style.display = 'block';
+      for(let key in siteLinks){
+        if(key.includes(val)){
+          let div = document.createElement('div');
+          div.textContent = key;
+          div.onclick = () => { window.open(siteLinks[key], '_blank'); searchBox.value=''; suggestionsList.style.display='none'; }
+          suggestionsList.appendChild(div);
+        }
+      }
+    } else {
+      suggestionsList.style.display = 'none';
+    }
+  });
+
+  document.getElementById('searchBtn').addEventListener('click', () => {
+    let val = searchBox.value.toLowerCase().trim();
+    if(siteLinks[val]){
+      window.open(siteLinks[val], '_blank');
+    } else if(val){
+      window.open(`https://www.google.com/search?q=${encodeURIComponent(val)}`, '_blank');
+    }
+  });
+
+  searchBox.addEventListener('keypress', (e) => { if(e.key==='Enter'){ document.getElementById('searchBtn').click(); } });
+
+  // ---------- Admin Panel ----------
+  const adminToggle = document.getElementById('adminToggle');
+  const adminPanel = document.getElementById('adminPanel');
+  const adminPass = document.getElementById('adminPass');
+  const adminMsg = document.getElementById('adminMsg');
+
+  const ADMIN_PASSWORD = "2488"; // <-- Change this to your desired password
+
+  adminToggle.addEventListener('click', () => {
+    let pass = prompt("Enter Admin Password:");
+    if(pass === ADMIN_PASSWORD){
+      adminPanel.style.display = 'block';
+      adminMsg.textContent = '';
+    } else {
+      alert("Incorrect Password!");
+    }
+  });
+
+  function addLink(){
+    const keyword = document.getElementById('newKeyword').value.trim().toLowerCase();
+    const url = document.getElementById('newURL').value.trim();
+    if(keyword && url){
+      siteLinks[keyword] = url;
+      localStorage.setItem('siteLinks', JSON.stringify(siteLinks));
+      generateButtons();
+      adminMsg.textContent = `✅ Link for "${keyword}" added/updated!`;
+      document.getElementById('newKeyword').value='';
+      document.getElementById('newURL').value='';
+    } else {
+      adminMsg.textContent = `⚠️ Enter both keyword and URL`;
+    }
+  }
+
+  function closeAdmin(){
+    adminPanel.style.display='none';
+  }
+</script>
+
+</body>
+</html>
